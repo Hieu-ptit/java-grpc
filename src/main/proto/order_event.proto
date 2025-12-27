@@ -1,0 +1,21 @@
+syntax = "proto3";
+package order.event.v1;
+
+option java_multiple_files = true;
+option java_package = "com.example.orderservice.event";
+option java_outer_classname = "OrderEventProto";
+
+message CreateOrderEventRequest {
+  string order_id = 1;
+  string user_id  = 2;
+  double amount   = 3;
+  string idempotency_key = 4;
+}
+
+message CreateOrderEventResponse {
+  string status = 1; // e.g., "ACK"
+}
+
+service OrderEventService {
+  rpc CreateOrderEvent(CreateOrderEventRequest) returns (CreateOrderEventResponse);
+}
