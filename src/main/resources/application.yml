@@ -1,7 +1,20 @@
 spring:
   application:
     name: order-service
-  
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: my-consumer-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      bootstrap-servers:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      concurrency: 3
+      poll-timeout: 3000
   r2dbc:
     url: r2dbc:h2:mem:///orderdb?options=DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     username: sa
@@ -12,7 +25,7 @@ spring:
       enabled: true
 
 server:
-  port: 8080
+  port: 8082
 
 grpc:
   server:
