@@ -25,9 +25,6 @@ public class CreateOrderRequestApi {
     @Email(message = "Invalid email format")
     private String customerEmail;
     
-    @NotEmpty(message = "Order items cannot be empty")
-    private List<OrderItemDto> items;
-    
     @NotBlank(message = "Shipping address is required")
     private String shippingAddress;
 }

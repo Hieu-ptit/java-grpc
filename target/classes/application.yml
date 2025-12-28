@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: order-service
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: order-consumer-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/app
+    username: app
+    password: app
+    pool:
+      initial-size: 10
+      max-size: 20
+  sql:
+    init:
+      mode: never
+
+  h2:
+    console:
+      enabled: true
+
+server:
+  port: 8082
+
+grpc:
+  go-service:
+    host: localhost
+    port: 9090
+
+logging:
+  level:
+    com.example.orderservice: INFO
+    io.grpc: DEBUG
+    net.devh: DEBUG
+    org.springframework.r2dbc: DEBUG
+
+kafka:
+  topic:
+    order-events: order-events

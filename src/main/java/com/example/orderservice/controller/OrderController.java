@@ -2,7 +2,7 @@ package com.example.orderservice.controller;
 
 import com.example.orderservice.dto.*;
 import com.example.orderservice.service.OrderService;
-import jakarta.validation.Valid;
+//import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +21,7 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<OrderDto> createOrder(@Valid @RequestBody CreateOrderRequestApi request) {
+    public Mono<OrderDto> createOrder(@RequestBody CreateOrderRequestApi request) {
         return orderService.createOrder(request);
     }
 

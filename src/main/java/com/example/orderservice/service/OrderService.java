@@ -1,5 +1,6 @@
 package com.example.orderservice.service;
 
+import com.example.orderservice.config.GrpcOrderClient;
 import com.example.orderservice.dto.*;
 import com.example.orderservice.model.Order;
 import com.example.orderservice.repository.OrderRepository;
@@ -22,29 +23,7 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
-
-    public Mono<OrderDto> createOrder(CreateOrderRequestApi request) {
-        log.info("Creating order for customer: {}", request.getCustomerName());
-        
-        double totalAmount = request.getItems().stream()
-                .mapToDouble(item -> item.getPrice() * item.getQuantity())
-                .sum();
-
-        Order order = Order.builder()
-                .customerName(request.getCustomerName())
-                .customerEmail(request.getCustomerEmail())
-                .items(serializeItems(request.getItems()))
-                .totalAmount(totalAmount)
-                .status("PENDING")
-                .shippingAddress(request.getShippingAddress())
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
-
-        return orderRepository.save(order)
-                .map(this::mapToDto)
-                .doOnSuccess(o -> log.info("Order created with ID: {}", o.getId()));
-    }
+    private final GrpcOrderClient grpcOrderClient;
 
     public Mono<OrderDto> getOrder(Long id) {
         log.info("Fetching order with ID: {}", id);
@@ -53,9 +32,46 @@ public class OrderService {
                 .switchIfEmpty(Mono.error(new RuntimeException("Order not found with id: " + id)));
     }
 
+
+    public Mono<OrderDto> createOrder(CreateOrderRequestApi request) {
+        log.info("📝 Creating order for: {}", request.getCustomerName());
+        Order order = Order.builder()
+                .customerName(request.getCustomerName())
+                .customerEmail(request.getCustomerEmail())
+                .status("PENDING")
+                .shippingAddress(request.getShippingAddress())
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        return orderRepository.save(order)
+                .doOnSuccess(o -> log.info("✅ Order saved to DB: ID={}", o.getId()))
+                .map(this::mapToDto)
+                .flatMap(orderDto -> {
+                    log.info("📡 Calling Go service via gRPC...");
+
+                    // GỌI gRPC - KHÔNG RETRY
+                    return grpcOrderClient.sendOrderToGoService(
+                                    orderDto.getCustomerName(),
+                                    orderDto.getCustomerEmail(),
+                                    orderDto.getShippingAddress()
+                            )
+                            .map(grpcResponse -> {
+                                log.info("✅ Go service call successful");
+                                return orderDto;
+                            })
+                            .onErrorResume(error -> {
+                                log.error("⚠️ gRPC failed but order was saved: {}",
+                                        error.getMessage());
+                                // Vẫn trả về order đã tạo
+                                return Mono.just(orderDto);
+                            });
+                });
+    }
+
     public Mono<OrderDto> updateOrder(Long id, UpdateOrderRequest request) {
         log.info("Updating order with ID: {}", id);
-        
+
         return orderRepository.findById(id)
                 .switchIfEmpty(Mono.error(new RuntimeException("Order not found with id: " + id)))
                 .flatMap(order -> {
@@ -79,7 +95,7 @@ public class OrderService {
                         order.setStatus(request.getStatus());
                     }
                     order.setUpdatedAt(LocalDateTime.now());
-                    
+
                     return orderRepository.save(order);
                 })
                 .map(this::mapToDto)
@@ -110,13 +126,16 @@ public class OrderService {
         return orderRepository.count();
     }
 
+    private String serializeItems(Object items) {
+        // Implementation của serialization
+        return items.toString();
+    }
+
     private OrderDto mapToDto(Order order) {
         return OrderDto.builder()
                 .id(order.getId())
                 .customerName(order.getCustomerName())
                 .customerEmail(order.getCustomerEmail())
-                .items(deserializeItems(order.getItems()))
-                .totalAmount(order.getTotalAmount())
                 .status(order.getStatus())
                 .shippingAddress(order.getShippingAddress())
                 .createdAt(order.getCreatedAt())
@@ -134,7 +153,8 @@ public class OrderService {
 
     private List<OrderItemDto> deserializeItems(String itemsJson) {
         try {
-            return objectMapper.readValue(itemsJson, new TypeReference<List<OrderItemDto>>() {});
+            return objectMapper.readValue(itemsJson, new TypeReference<>() {
+            });
         } catch (JsonProcessingException e) {
             throw new RuntimeException("Error deserializing items", e);
         }
